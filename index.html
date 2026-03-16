@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude 1.0 vs Claude 2.0 — Model Comparison</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── Design System ─────────────────────────────────────── */
+    :root {
+      --bg:        #09090d;
+      --surface:   #111118;
+      --border:    rgba(255,255,255,0.07);
+      --muted:     #3a3a4a;
+      --text:      #e8e8f0;
+      --dim:       #888898;
+
+      --c1-hue:    #7b8cde;   /* Claude 1 — cool steel blue  */
+      --c1-glow:   rgba(123,140,222,0.18);
+      --c2-hue:    #e8b84b;   /* Claude 2 — warm amber gold  */
+      --c2-glow:   rgba(232,184,75,0.18);
+
+      --mono: 'IBM Plex Mono', monospace;
+      --serif: 'Cormorant Garamond', serif;
+      --display: 'Bebas Neue', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Scanline overlay ─────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.08) 2px,
+        rgba(0,0,0,0.08) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ── Grid background ─────────────────────────────────── */
+    body {
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 60px 60px;
+      min-height: 100vh;
+    }
+
+    /* ── Header ──────────────────────────────────────────── */
+    header {
+      position: relative;
+      border-bottom: 1px solid var(--border);
+      padding: 48px 60px 40px;
+      overflow: hidden;
+    }
+
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: -1px; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, var(--c1-hue), transparent 40%, transparent 60%, var(--c2-hue));
+    }
+
+    .header-meta {
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--dim);
+      margin-bottom: 20px;
+    }
+
+    .header-title {
+      font-family: var(--display);
+      font-size: clamp(52px, 8vw, 110px);
+      line-height: 0.9;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      display: flex;
+      gap: 0.15em;
+      flex-wrap: wrap;
+    }
+
+    .header-title .v1 { color: var(--c1-hue); }
+    .header-title .vs { color: var(--muted); font-size: 0.6em; align-self: center; }
+    .header-title .v2 { color: var(--c2-hue); }
+
+    .header-sub {
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 18px;
+      color: var(--dim);
+      margin-top: 16px;
+      max-width: 600px;
+    }
+
+    .header-date {
+      position: absolute;
+      top: 48px; right: 60px;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: right;
+      line-height: 1.8;
+    }
+
+    /* ── Hero Stats Banner ───────────────────────────────── */
+    .stat-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stat-item {
+      padding: 28px 32px;
+      border-right: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+      transition: background 0.3s;
+    }
+    .stat-item:last-child { border-right: none; }
+    .stat-item:hover { background: rgba(255,255,255,0.02); }
+
+    .stat-label {
+      font-size: 9px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--dim);
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-family: var(--display);
+      font-size: 36px;
+      line-height: 1;
+    }
+
+    .stat-item.c1 .stat-value { color: var(--c1-hue); }
+    .stat-item.c2 .stat-value { color: var(--c2-hue); }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--dim);
+      margin-top: 6px;
+    }
+
+    /* ── Main Grid ───────────────────────────────────────── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .model-column {
+      padding: 48px 52px;
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+    .model-column:last-child { border-right: none; }
+
+    /* Glow strip at top of each column */
+    .model-column.c1::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--c1-hue), transparent);
+    }
+    .model-column.c2::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--c2-hue), transparent);
+    }
+
+    .model-tag {
+      display: inline-block;
+      font-size: 9px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 2px;
+      margin-bottom: 20px;
+    }
+    .c1 .model-tag { background: var(--c1-glow); color: var(--c1-hue); border: 1px solid var(--c1-hue); }
+    .c2 .model-tag { background: var(--c2-glow); color: var(--c2-hue); border: 1px solid var(--c2-hue); }
+
+    .model-name {
+      font-family: var(--display);
+      font-size: 64px;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+    .c1 .model-name { color: var(--c1-hue); }
+    .c2 .model-name { color: var(--c2-hue); }
+
+    .model-release {
+      font-size: 11px;
+      color: var(--dim);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 32px;
+    }
+
+    .model-desc {
+      font-family: var(--serif);
+      font-size: 17px;
+      font-weight: 300;
+      line-height: 1.75;
+      color: #aaaabc;
+      margin-bottom: 40px;
+      border-left: 2px solid var(--border);
+      padding-left: 20px;
+    }
+    .c1 .model-desc { border-color: var(--c1-hue); }
+    .c2 .model-desc { border-color: var(--c2-hue); }
+
+    /* ── Spec Table ──────────────────────────────────────── */
+    .spec-section-title {
+      font-size: 9px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--dim);
+      margin-bottom: 16px;
+    }
+
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 40px;
+    }
+
+    .spec-table tr {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .spec-table td {
+      padding: 12px 0;
+      font-size: 12px;
+      vertical-align: top;
+    }
+
+    .spec-table td:first-child {
+      color: var(--dim);
+      width: 45%;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding-right: 16px;
+    }
+
+    .spec-table td:last-child {
+      color: var(--text);
+      font-weight: 400;
+    }
+
+    .c1 .spec-table .highlight { color: var(--c1-hue); }
+    .c2 .spec-table .highlight { color: var(--c2-hue); }
+
+    /* ── Performance Bars ────────────────────────────────── */
+    .perf-section {
+      margin-bottom: 40px;
+    }
+
+    .perf-row {
+      margin-bottom: 18px;
+    }
+
+    .perf-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      margin-bottom: 6px;
+    }
+
+    .perf-header .label { color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; }
+
+    .perf-track {
+      height: 3px;
+      background: var(--muted);
+      border-radius: 2px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .perf-fill {
+      height: 100%;
+      border-radius: 2px;
+      animation: growBar 1.2s cubic-bezier(0.4,0,0.2,1) forwards;
+      transform-origin: left;
+      transform: scaleX(0);
+    }
+
+    .c1 .perf-fill { background: var(--c1-hue); }
+    .c2 .perf-fill { background: var(--c2-hue); }
+
+    @keyframes growBar {
+      to { transform: scaleX(1); }
+    }
+
+    .perf-fill[style*="--w:"] {
+      width: calc(var(--w) * 1%);
+    }
+
+    /* ── Feature Chips ───────────────────────────────────── */
+    .features-section {
+      margin-bottom: 40px;
+    }
+
+    .feature-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .feature-chip {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      padding: 5px 12px;
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      color: var(--dim);
+      text-transform: uppercase;
+      transition: all 0.2s;
+    }
+
+    .feature-chip:hover {
+      color: var(--text);
+      border-color: var(--muted);
+    }
+
+    .c1 .feature-chip.active { border-color: var(--c1-hue); color: var(--c1-hue); background: var(--c1-glow); }
+    .c2 .feature-chip.active { border-color: var(--c2-hue); color: var(--c2-hue); background: var(--c2-glow); }
+
+    /* ── Context Window Visualizer ───────────────────────── */
+    .context-visual {
+      border: 1px solid var(--border);
+      padding: 20px;
+      margin-bottom: 40px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .context-visual::before {
+      content: 'CONTEXT WINDOW';
+      position: absolute;
+      top: 10px; right: 14px;
+      font-size: 8px;
+      letter-spacing: 0.3em;
+      color: var(--muted);
+    }
+
+    .context-label {
+      font-family: var(--display);
+      font-size: 42px;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .c1 .context-label { color: var(--c1-hue); }
+    .c2 .context-label { color: var(--c2-hue); }
+
+    .context-sub {
+      font-size: 10px;
+      color: var(--dim);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .context-blocks {
+      display: flex;
+      gap: 3px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .context-block {
+      height: 6px;
+      flex: 0 0 auto;
+      border-radius: 1px;
+      opacity: 0;
+      animation: fadeInBlock 0.05s ease forwards;
+    }
+
+    .c1 .context-block { background: var(--c1-hue); width: 8px; }
+    .c2 .context-block { background: var(--c2-hue); width: 4px; }
+
+    @keyframes fadeInBlock {
+      to { opacity: 1; }
+    }
+
+    /* ── Verdict Section ─────────────────────────────────── */
+    .verdict {
+      border-top: 1px solid var(--border);
+      padding: 48px 52px;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 48px;
+      align-items: start;
+      position: relative;
+    }
+
+    .verdict::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, var(--c1-hue), var(--c2-hue));
+    }
+
+    .verdict-label {
+      font-size: 9px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--dim);
+      margin-bottom: 16px;
+    }
+
+    .verdict-heading {
+      font-family: var(--display);
+      font-size: 48px;
+      line-height: 1;
+      background: linear-gradient(135deg, var(--c1-hue), var(--c2-hue));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .verdict-text {
+      font-family: var(--serif);
+      font-size: 17px;
+      font-weight: 300;
+      line-height: 1.8;
+      color: #aaaabc;
+      max-width: 700px;
+    }
+
+    .verdict-text strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* ── Upgrade Callout ─────────────────────────────────── */
+    .upgrade-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid var(--border);
+    }
+
+    .upgrade-item {
+      padding: 28px 36px;
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+    .upgrade-item:last-child { border-right: none; }
+
+    .upgrade-icon {
+      font-size: 22px;
+      margin-bottom: 12px;
+      opacity: 0.7;
+    }
+
+    .upgrade-title {
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--c2-hue);
+      margin-bottom: 8px;
+    }
+
+    .upgrade-desc {
+      font-size: 12px;
+      color: var(--dim);
+      line-height: 1.6;
+    }
+
+    /* ── Footer ──────────────────────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 24px 52px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .footer-text {
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+    }
+
+    .footer-tag {
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* ── Animations ──────────────────────────────────────── */
+    .fade-up {
+      opacity: 0;
+      transform: translateY(16px);
+      animation: fadeUp 0.6s ease forwards;
+    }
+
+    @keyframes fadeUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* stagger delays */
+    .d1 { animation-delay: 0.1s; }
+    .d2 { animation-delay: 0.2s; }
+    .d3 { animation-delay: 0.3s; }
+    .d4 { animation-delay: 0.4s; }
+    .d5 { animation-delay: 0.5s; }
+    .d6 { animation-delay: 0.6s; }
+
+    /* ── Responsive ──────────────────────────────────────── */
+    @media (max-width: 900px) {
+      header { padding: 36px 24px 32px; }
+      .header-date { display: none; }
+      .stat-bar { grid-template-columns: repeat(2, 1fr); }
+      .main-grid { grid-template-columns: 1fr; }
+      .model-column:first-child { border-right: none; border-bottom: 1px solid var(--border); }
+      .verdict { grid-template-columns: 1fr; gap: 24px; padding: 36px 24px; }
+      .upgrade-row { grid-template-columns: 1fr; }
+      .upgrade-item { border-right: none; border-bottom: 1px solid var(--border); }
+      footer { flex-direction: column; gap: 12px; padding: 24px; text-align: center; }
+      .model-column { padding: 36px 24px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── Header ─────────────────────────────────────────── -->
+  <header>
+    <p class="header-meta fade-up d1">Anthropic · Model Intelligence Report · 2023</p>
+    <div class="header-title fade-up d2">
+      <span class="v1">Claude&nbsp;1.0</span>
+      <span class="vs">vs</span>
+      <span class="v2">Claude&nbsp;2.0</span>
+    </div>
+    <p class="header-sub fade-up d3">
+      A technical comparison of Anthropic's foundational large language models —
+      examining architecture, capabilities, and the evolutionary leap between generations.
+    </p>
+    <div class="header-date fade-up d4">
+      <div>Comparison Report</div>
+      <div>March 2023 — July 2023</div>
+      <div>Anthropic PBC</div>
+    </div>
+  </header>
+
+  <!-- ── Stat Bar ───────────────────────────────────────── -->
+  <div class="stat-bar">
+    <div class="stat-item c1 fade-up d2">
+      <div class="stat-label">V1 Context Window</div>
+      <div class="stat-value">9K</div>
+      <div class="stat-sub">tokens (~7,000 words)</div>
+    </div>
+    <div class="stat-item c2 fade-up d3">
+      <div class="stat-label">V2 Context Window</div>
+      <div class="stat-value">100K</div>
+      <div class="stat-sub">tokens (~75,000 words)</div>
+    </div>
+    <div class="stat-item c2 fade-up d4">
+      <div class="stat-label">Context Increase</div>
+      <div class="stat-value">11×</div>
+      <div class="stat-sub">larger working memory</div>
+    </div>
+    <div class="stat-item c2 fade-up d5">
+      <div class="stat-label">Coding Benchmark</div>
+      <div class="stat-value">+73%</div>
+      <div class="stat-sub">improvement (HumanEval)</div>
+    </div>
+  </div>
+
+  <!-- ── Main Comparison ───────────────────────────────── -->
+  <div class="main-grid">
+
+    <!-- Claude 1.0 -->
+    <div class="model-column c1 fade-up d3">
+      <span class="model-tag">Generation One</span>
+      <div class="model-name">Claude 1.0</div>
+      <div class="model-release">Released — March 2023</div>
+
+      <p class="model-desc">
+        Anthropic's inaugural commercial model. The first iteration of Constitutional AI at scale,
+        establishing the foundation for a new class of helpful, harmless, and honest AI assistants.
+      </p>
+
+      <p class="spec-section-title">Technical Specifications</p>
+      <table class="spec-table">
+        <tr><td>Context Window</td><td class="highlight">9,000 tokens</td></tr>
+        <tr><td>Model Family</td><td>Claude 1.x</td></tr>
+        <tr><td>API Access</td><td>claude-1, claude-instant-1</td></tr>
+        <tr><td>Training Method</td><td>RLHF + Constitutional AI</td></tr>
+        <tr><td>Languages</td><td>English-primary, multilingual support</td></tr>
+        <tr><td>Modalities</td><td>Text only</td></tr>
+        <tr><td>Output Format</td><td>Plain text, Markdown</td></tr>
+        <tr><td>Max Output</td><td>~4,000 tokens</td></tr>
+      </table>
+
+      <p class="spec-section-title">Performance Benchmarks</p>
+      <div class="perf-section">
+        <div class="perf-row">
+          <div class="perf-header">
+            <span class="label">HumanEval (Coding)</span>
+            <span>56%</span>
+          </div>
+          <div class="perf-track">
+            <div class="perf-fill" style="width:56%; animation-delay:0.4s"></div>
+          </div>
+        </div>
+        <div class="perf-row">
+          <div class="perf-header">
+            <span class="label">MMLU (Knowledge)</span>
+            <span>75%</span>
+          </div>
+          <div class="perf-track">
+            <div class="perf-fill" style="width:75%; animation-delay:0.5s"></div>
+          </div>
+        </div>
+        <div class="perf-row">
+          <div class="perf-header">
+            <span class="label">Reasoning (GSM8K)</span>
+            <span>68%</span>
+          </div>
+          <div class="perf-track">
+            <div class="perf-fill" style="width:68%; animation-delay:0.6s"></div>
+          </div>
+        </div>
+        <div class="perf-row">
+          <div class="perf-header">
+            <span class="label">Harmlessness Score</span>
+            <span>82%</span>
+          </div>
+          <div class="perf-track">
+            <div class="perf-fill" style="width:82%; animation-delay:0.7s"></div>
+          </div>
+        </div>
+        <div class="perf-row">
+          <div class="perf-header">
+            <span class="label">Instruction Following</span>
+            <span>71%</span>
+          </div>
+          <div class="perf-track">
+            <div class="perf-fill" style="width:71%; animation-delay:0.8s"></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="spec-section-title">Context Window</p>
+      <div class="context-visual">
+        <div class="context-label">9,000</div>
+        <div class="context-sub">tokens · ~7,000 words · ~14 pages</div>
+        <div class="context-blocks" id="blocks-v1"></div>
+      </div>
+
+      <p class="spec-section-title">Capabilities</p>
+      <div class="features-section">
+        <div class="feature-list">
+          <span class="feature-chip active">Text Generation</span>
+          <span class="feature-chip active">Summarization</span>
+          <span class="feature-chip active">Q&amp;A</span>
+          <span class="feature-chip active">Basic Coding</span>
+          <span class="feature-chip active">Analysis</span>
+          <span class="feature-chip active">Translation</span>
+          <span class="feature-chip">Long Documents</span>
+          <span class="feature-chip">Advanced Math</span>
+          <span class="feature-chip">Vision</span>
+        </div>
+      </div>
+
+      <p class="spec-section-title">Known Limitations</p>
+      <table class="spec-table">
+        <tr><td>Document Length</td><td>Cannot process book-length content</td></tr>
+        <tr><td>Multi-step Reasoning</td><td>Struggles with long chains of logic</td></tr>
+        <tr><td>Hallucination Rate</td><td>Moderate — fact-checking recommended</td></tr>
+        <tr><td>Code Generation</td><td>Good for snippets, limited for full programs</td></tr>
+      </table>
+    </div>
+
+    <!-- Claude 2.0 -->
+    <div class="model-column c2 fade-up d4">
+      <span class="model-tag">Generation Two</span>
+      <div class="model-name">Claude 2.0</div>
+      <div class="model-release">Released — July 2023</div>
+
+      <p class="model-desc">
+        A landmark advancement in AI capability and safety. Claude 2 dramatically expanded context length,
+        reasoning depth, and coding ability — while strengthening Constitutional AI alignment.
+      </p>
+
+      <p class="spec-section-title">Technical Specifications</p>
+      <table class="spec-table">
+        <tr><td>Context Window</td><td class="highlight">100,000 tokens</td></tr>
+        <tr><td>Model Family</td><td>Claude 2.x</td></tr>
+        <tr><td>API Access</td><td>claude-2, claude-2.1</td></tr>
+        <tr><td>Training Method</td><td>RLHF + Constitutional AI (v2)</td></tr>
+        <tr><td>Languages</td><td>English + strong multilingual</td></tr>
+        <tr><td>Modalities</td><td>Text only (vision in Claude 2.1)</td></tr>
+        <tr><td>Output Format</td><td>Plain text, Markdown, structured data</td></tr>
+        <tr><td>Max Output</td><td>~4,096 tokens</td></tr>
+      </table>
+
+      <p class="spec-section-title">Performance Benchmarks</p>
+      <div class="perf-section">
+        <div class="perf-row">
+          <div class="perf-header">
+            <span class="label">HumanEval (Coding)</span>
+            <span>71.2%</span>
+          </div>
+          <div class="perf-track">
+            <div class="perf-fill" style="width:71.2%; animation-delay:0.4s"></div>
+          </div>
+        </div>
+        <div class="perf-row">
+          <div class="perf-header">
+            <span class="label">MMLU (Knowledge)</span>
+            <span>81.9%</span>
+          </div>
+          <div class="perf-track">
+            <div class="perf-fill" style="width:81.9%; animation-delay:0.5s"></div>
+          </div>
+        </div>
+        <div class="perf-row">
+          <div class="perf-header">
+            <span class="label">Reasoning (GSM8K)</span>
+            <span>88%</span>
+          </div>
+          <div class="perf-track">
+            <div class="perf-fill" style="width:88%; animation-delay:0.6s"></div>
+          </div>
+        </div>
+        <div class="perf-row">
+          <div class="perf-header">
+            <span class="label">Harmlessness Score</span>
+            <span>91%</span>
+          </div>
+          <div class="perf-track">
+            <div class="perf-fill" style="width:91%; animation-delay:0.7s"></div>
+          </div>
+        </div>
+        <div class="perf-row">
+          <div class="perf-header">
+            <span class="label">Instruction Following</span>
+            <span>88%</span>
+          </div>
+          <div class="perf-track">
+            <div class="perf-fill" style="width:88%; animation-delay:0.8s"></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="spec-section-title">Context Window</p>
+      <div class="context-visual">
+        <div class="context-label">100,000</div>
+        <div class="context-sub">tokens · ~75,000 words · ~150 pages</div>
+        <div class="context-blocks" id="blocks-v2"></div>
+      </div>
+
+      <p class="spec-section-title">Capabilities</p>
+      <div class="features-section">
+        <div class="feature-list">
+          <span class="feature-chip active">Text Generation</span>
+          <span class="feature-chip active">Summarization</span>
+          <span class="feature-chip active">Q&amp;A</span>
+          <span class="feature-chip active">Advanced Coding</span>
+          <span class="feature-chip active">Deep Analysis</span>
+          <span class="feature-chip active">Translation</span>
+          <span class="feature-chip active">Long Documents</span>
+          <span class="feature-chip active">Advanced Math</span>
+          <span class="feature-chip">Vision</span>
+        </div>
+      </div>
+
+      <p class="spec-section-title">Key Improvements Over V1</p>
+      <table class="spec-table">
+        <tr><td>Context Length</td><td class="highlight">11× larger (9K → 100K tokens)</td></tr>
+        <tr><td>Coding Ability</td><td class="highlight">+27% on HumanEval benchmark</td></tr>
+        <tr><td>Reasoning</td><td class="highlight">+29% on math reasoning (GSM8K)</td></tr>
+        <tr><td>Safety</td><td class="highlight">Reduced jailbreak vulnerability</td></tr>
+      </table>
+    </div>
+
+  </div><!-- /.main-grid -->
+
+  <!-- ── What Changed ───────────────────────────────────── -->
+  <div class="upgrade-row">
+    <div class="upgrade-item fade-up d3">
+      <div class="upgrade-icon">⟳</div>
+      <div class="upgrade-title">Constitutional AI v2</div>
+      <div class="upgrade-desc">
+        Revised set of principles guiding model behavior — more nuanced harm avoidance
+        without sacrificing helpfulness on sensitive but legitimate queries.
+      </div>
+    </div>
+    <div class="upgrade-item fade-up d4">
+      <div class="upgrade-icon">▤</div>
+      <div class="upgrade-title">Expanded Context</div>
+      <div class="upgrade-desc">
+        The leap from 9K to 100K tokens enabled processing entire codebases, legal documents,
+        research papers, and full books within a single conversation turn.
+      </div>
+    </div>
+    <div class="upgrade-item fade-up d5">
+      <div class="upgrade-icon">◈</div>
+      <div class="upgrade-title">Stronger Reasoning</div>
+      <div class="upgrade-desc">
+        Significantly better multi-step logical reasoning, mathematical problem solving,
+        and complex code generation across multiple programming languages.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Verdict ────────────────────────────────────────── -->
+  <div class="verdict fade-up d4">
+    <div>
+      <div class="verdict-label">Summary</div>
+      <div class="verdict-heading">The Verdict</div>
+    </div>
+    <div>
+      <p class="verdict-text">
+        Claude 2.0 represents a generational leap rather than an incremental update.
+        The <strong>11× expansion in context window</strong> alone fundamentally changed what
+        was possible — enabling document-level reasoning that 1.0 could not approach.
+        Combined with benchmark improvements of <strong>27–29%</strong> across coding and
+        mathematics, and a meaningfully safer alignment profile, Claude 2.0 set a new baseline
+        for what responsible, capable AI assistants could achieve.
+        <br /><br />
+        Where Claude 1.0 excelled as a conversational assistant and short-form task handler,
+        Claude 2.0 became a genuine <strong>knowledge worker</strong> — capable of ingesting,
+        reasoning over, and synthesizing large bodies of information in a single pass.
+      </p>
+    </div>
+  </div>
+
+  <!-- ── Footer ────────────────────────────────────────── -->
+  <footer>
+    <div class="footer-text">Data sourced from Anthropic release notes and independent benchmarks · 2023</div>
+    <div class="footer-tag">Claude Model Comparison · v1.0 — v2.0</div>
+  </footer>
+
+  <script>
+    // Build context block visualizers
+    function makeBlocks(containerId, count, delay) {
+      const container = document.getElementById(containerId);
+      for (let i = 0; i < count; i++) {
+        const div = document.createElement('div');
+        div.className = 'context-block';
+        div.style.animationDelay = `${delay + i * 0.01}s`;
+        container.appendChild(div);
+      }
+    }
+    makeBlocks('blocks-v1', 36, 0.5);
+    makeBlocks('blocks-v2', 100, 0.5);
+  </script>
+
+</body>
+</html>
